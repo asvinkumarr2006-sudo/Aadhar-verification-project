@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aadhaar Verification System</title>
+  <meta name="description" content="AI-powered Aadhaar document authentication and verification system" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background: #050505;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .scan-line {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+      animation: scanDown 8s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes scanDown { from { top: -1px; } to { top: 100vh; } }
+    .corner-mark {
+      position: fixed;
+      font-size: 0.5rem;
+      color: rgba(255,255,255,0.08);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 2px;
+      z-index: 0;
+    }
+    .corner-mark.tl { top: 20px; left: 20px; }
+    .corner-mark.br { bottom: 20px; right: 20px; }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+      z-index: 1;
+      animation: fadeIn 1s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(30px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .header { text-align: center; margin-bottom: 48px; }
+    .logo-mark {
+      width: 48px; height: 48px;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 24px;
+      font-size: 1.2rem;
+      background: rgba(255,255,255,0.03);
+      position: relative;
+    }
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: rgba(255,255,255,0.3);
+      font-size: 0.7rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+      margin: 0 auto 36px;
+      width: 80%;
+    }
+    .card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px;
+      padding: 36px 28px;
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+    .section-label {
+      font-size: 0.6rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.25);
+      margin-bottom: 16px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .upload-zone {
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 36px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      background: rgba(255,255,255,0.01);
+      margin-bottom: 24px;
+      display: block;
+    }
+    .upload-zone:hover {
+      border-color: rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.03);
+    }
+    #imageInput { display: none; }
+    #preview {
+      display: none;
+      width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .verify-btn {
+      width: 100%;
+      padding: 16px;
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+    #result { margin-top: 28px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="scan-line"></div>
+  <span class="corner-mark tl">SYS.VERIFY</span>
+  <span class="corner-mark br">v2.1.0</span>
+
+  <div class="container">
+    <div class="header">
+      <div class="logo-mark">&#9670;</div>
+      <h1>Aadhaar Verify</h1>
+      <p class="subtitle">AI Authentication Protocol</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="card">
+      <div class="section-label">// Upload Document</div>
+
+      <label class="upload-zone" for="imageInput">
+        Select Aadhaar image
+      </label>
+
+      <input type="file" id="imageInput" accept="image/*" onchange="previewImage()" />
+      <img id="preview" alt="Preview" />
+
+      <button class="verify-btn" onclick="verifyImage()">Initiate Verification</button>
+
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    function previewImage() {
+      var input = document.getElementById('imageInput');
+      var preview = document.getElementById('preview');
+      var file = input.files[0];
+      if (file) {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function verifyImage() {
+      var input = document.getElementById('imageInput');
+      var resultDiv = document.getElementById('result');
+      var file = input.files[0];
+
+      if (!file) {
+        resultDiv.innerHTML = '<p style="color:#ff3b3b;">⚠ Please select an image first.</p>';
+        return;
+      }
+
+      resultDiv.innerHTML =
+        '<p style="color:rgba(255,255,255,0.5);">Analyzing document...</p>';
+
+      var formData = new FormData();
+      formData.append('image', file);
+
+      fetch('http://localhost:5000/verify', {
+        method: 'POST',
+        body: formData
+      })
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+
+        // ✅ FIXED LOGIC HERE
+        var isValid = data.status === 'real';
+
+        var statusColor = isValid ? '#00ff88' : '#ff3b3b';
+        var statusIcon = isValid ? '✓' : '✗';
+        var statusText = isValid ? 'Valid' : 'Fake';
+
+        var confidence = data.confidence || 'N/A';
+        var reasoning = data.reasoning || 'No details provided.';
+
+        resultDiv.innerHTML =
+          '<div style="border:1px solid '+statusColor+';padding:20px;border-radius:10px;">' +
+            '<div style="color:'+statusColor+';font-size:1.5rem;margin-bottom:10px;">' +
+              statusIcon + ' ' + statusText +
+            '</div>' +
+            '<div><strong>Confidence:</strong> ' + confidence + '</div>' +
+            '<div style="margin-top:10px;"><strong>Analysis:</strong> ' + reasoning + '</div>' +
+          '</div>';
+      })
+      .catch(function (error) {
+        resultDiv.innerHTML = '<p style="color:#ff3b3b;">Error: ' + error.message + '</p>';
+      });
+    }
+  </script>
+</body>
+</html>
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aadhaar Verification System</title>
+  <meta name="description" content="AI-powered Aadhaar document authentication and verification system" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background: #050505;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .scan-line {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+      animation: scanDown 8s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes scanDown { from { top: -1px; } to { top: 100vh; } }
+    .corner-mark {
+      position: fixed;
+      font-size: 0.5rem;
+      color: rgba(255,255,255,0.08);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 2px;
+      z-index: 0;
+    }
+    .corner-mark.tl { top: 20px; left: 20px; }
+    .corner-mark.br { bottom: 20px; right: 20px; }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+      z-index: 1;
+      animation: fadeIn 1s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(30px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .logo-mark {
+      width: 48px; height: 48px;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 24px;
+      font-size: 1.2rem;
+      background: rgba(255,255,255,0.03);
+      position: relative;
+    }
+    .logo-mark::after {
+      content: '';
+      position: absolute; inset: -1px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent, rgba(255,255,255,0.05));
+      z-index: -1;
+    }
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: rgba(255,255,255,0.3);
+      font-size: 0.7rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+      margin: 0 auto 36px;
+      width: 80%;
+    }
+    .card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px;
+      padding: 36px 28px;
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+    }
+    .section-label {
+      font-size: 0.6rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.25);
+      margin-bottom: 16px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .upload-zone {
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 36px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      background: rgba(255,255,255,0.01);
+      margin-bottom: 24px;
+      display: block;
+    }
+    .upload-zone:hover {
+      border-color: rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.03);
+      transform: translateY(-2px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .upload-icon {
+      width: 40px; height: 40px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 14px;
+      font-size: 1rem;
+      color: rgba(255,255,255,0.4);
+    }
+    .upload-text {
+      color: rgba(255,255,255,0.35);
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+    }
+    .upload-hint {
+      color: rgba(255,255,255,0.15);
+      font-size: 0.65rem;
+      margin-top: 6px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #imageInput { display: none; }
+    #preview {
+      display: none;
+      width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255,255,255,0.06);
+      animation: fadeIn 0.5s ease-out;
+    }
+    .verify-btn {
+      width: 100%;
+      padding: 16px;
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      font-family: 'Space Grotesk', sans-serif;
+      position: relative;
+      overflow: hidden;
+    }
+    .verify-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.6s ease;
+    }
+    .verify-btn:hover::before { transform: translateX(100%); }
+    .verify-btn:hover {
+      box-shadow: 0 0 40px rgba(255,255,255,0.15), 0 10px 30px rgba(0,0,0,0.3);
+      transform: translateY(-1px);
+    }
+    .verify-btn:active { transform: translateY(0) scale(0.99); }
+    #result { margin-top: 28px; text-align: center; }
+    .loading-spinner {
+      width: 28px; height: 28px;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      border-top: 1.5px solid rgba(255,255,255,0.6);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .result-card { animation: fadeIn 0.5s ease-out; }
+    .status-badge {
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px 24px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px solid;
+      background: transparent;
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 14px 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+    .result-label {
+      color: rgba(255,255,255,0.25);
+      font-size: 0.6rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      min-width: 80px;
+      font-family: 'JetBrains Mono', monospace;
+      padding-top: 2px;
+    }
+    .result-value {
+      color: rgba(255,255,255,0.8);
+      font-size: 0.85rem;
+      font-weight: 400;
+      text-align: right;
+    }
+    .footer-info {
+      text-align: center;
+      margin-top: 32px;
+      color: rgba(255,255,255,0.1);
+      font-size: 0.6rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    @media (max-width: 560px) {
+      .card { padding: 28px 20px; }
+      h1 { font-size: 0.9rem; letter-spacing: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scan-line"></div>
+  <span class="corner-mark tl">SYS.VERIFY</span>
+  <span class="corner-mark br">v2.1.0</span>
+  <div class="container">
+    <div class="header">
+      <div class="logo-mark">&#9670;</div>
+      <h1>Aadhaar Verify</h1>
+      <p class="subtitle">AI Authentication Protocol</p>
+    </div>
+    <div class="divider"></div>
+    <div class="card">
+      <div class="section-label">// Upload Document</div>
+      <label class="upload-zone" for="imageInput">
+        <div class="upload-icon">&uarr;</div>
+        <div class="upload-text">Select Aadhaar image</div>
+        <div class="upload-hint">PNG, JPG, WEBP</div>
+      </label>
+      <input type="file" id="imageInput" accept="image/*" onchange="previewImage()" />
+      <img id="preview" alt="Preview" />
+      <button class="verify-btn" onclick="verifyImage()">Initiate Verification</button>
+      <div id="result"></div>
+    </div>
+    <div class="footer-info">Encrypted &middot; Secure &middot; Confidential</div>
+  </div>
+  <script>
+    function previewImage() {
+      var input = document.getElementById('imageInput');
+      var preview = document.getElementById('preview');
+      var file = input.files[0];
+      if (file) {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+    function verifyImage() {
+      var input = document.getElementById('imageInput');
+      var resultDiv = document.getElementById('result');
+      var file = input.files[0];
+      if (!file) {
+        resultDiv.innerHTML = '<p style="color:#ff3b3b;">\u26A0 Please select an image first.</p>';
+        return;
+      }
+      resultDiv.innerHTML =
+        '<div class="loading-spinner"></div>' +
+        '<p style="color:rgba(255,255,255,0.5);margin-top:14px;font-size:0.8rem;letter-spacing:2px;text-transform:uppercase;">Analyzing document...</p>';
+      var formData = new FormData();
+      formData.append('image', file);
+      fetch('http://localhost:5000/verify', {
+        method: 'POST',
+        body: formData
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          var isValid = data.status === 'Valid';
+          var statusColor = isValid ? '#00ff88' : '#ff3b3b';
+          var statusIcon = isValid ? '\u2713' : '\u2717';
+          var confidence = data.confidence || 'N/A';
+          var reasoning = data.reasoning || 'No details provided.';
+          resultDiv.innerHTML =
+            '<div class="result-card">' +
+              '<div class="status-badge" style="border-color:' + statusColor + ';">' +
+                '<span style="color:' + statusColor + ';font-size:2rem;font-weight:200;">' + statusIcon + '</span>' +
+                '<span style="color:' + statusColor + ';font-size:0.75rem;font-weight:600;letter-spacing:3px;text-transform:uppercase;margin-left:10px;">' + data.status + '</span>' +
+              '</div>' +
+              '<div class="result-row">' +
+                '<span class="result-label">Confidence</span>' +
+                '<span class="result-value">' + confidence + '</span>' +
+              '</div>' +
+              '<div class="result-row">' +
+                '<span class="result-label">Analysis</span>' +
+                '<span class="result-value" style="font-size:0.78rem;line-height:1.6;">' + reasoning + '</span>' +
+              '</div>' +
+            '</div>';
+        })
+        .catch(function (error) {
+          resultDiv.innerHTML = '<p style="color:#ff3b3b;">Error: ' + error.message + '</p>';
+        });
+    }
+  </script>
+</body>
+</html> -->
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Aadhaar Verification System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: #0f0f0f;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: #1a1a1a;
+            padding: 40px;
+            border-radius: 16px;
+            width: 420px;
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.05);
+            border: 1px solid #2a2a2a;
+            text-align: center;
+            transition: 0.4s ease;
+        }
+
+        .container:hover {
+            box-shadow: 0 0 60px rgba(255, 255, 255, 0.08);
+            transform: translateY(-5px);
+        }
+
+        h2 {
+            font-weight: 500;
+            letter-spacing: 1px;
+            margin-bottom: 25px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        input[type="file"] {
+            margin: 25px 0;
+            padding: 10px;
+            background: #111;
+            color: white;
+            border: 1px solid #333;
+            border-radius: 8px;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        input[type="file"]::file-selector-button {
+            background: white;
+            color: black;
+            border: none;
+            padding: 8px 15px;
+            margin-right: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        input[type="file"]::file-selector-button:hover {
+            background: #ccc;
+        }
+
+        button {
+            background: white;
+            color: black;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            border-radius: 8px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        button:hover {
+            background: #dcdcdc;
+            transform: scale(1.02);
+        }
+
+        img {
+            margin-top: 25px;
+            width: 100%;
+            border-radius: 12px;
+            border: 1px solid #333;
+            display: none;
+        }
+
+        .result {
+            margin-top: 25px;
+            padding: 15px;
+            font-size: 16px;
+            border-radius: 10px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            border: 1px solid #333;
+            background: #111;
+            transition: 0.3s ease;
+        }
+
+        .real {
+            color: #00ff99;
+            border-color: #00ff99;
+            box-shadow: 0 0 15px rgba(0,255,153,0.2);
+        }
+
+        .fake {
+            color: #ff4d4d;
+            border-color: #ff4d4d;
+            box-shadow: 0 0 15px rgba(255,77,77,0.2);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🔐 Aadhaar Verification System</h2>
+
+    <input type="file" id="imageInput" accept="image/*">
+    <button onclick="verifyImage()">Verify</button>
+
+    <img id="preview" src="">
+    <div id="result" class="result"></div>
+</div>
+
+<script>
+    const imageInput = document.getElementById("imageInput");
+    const preview = document.getElementById("preview");
+    const resultDiv = document.getElementById("result");
+
+    // Preview Image
+    imageInput.addEventListener("change", function () {
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function () {
+                preview.src = reader.result;
+                preview.style.display = "block";
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    async function verifyImage() {
+        const file = imageInput.files[0];
+        if (!file) {
+            alert("Please upload an image first.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        resultDiv.innerHTML = "⏳ Verifying... Please wait.";
+        resultDiv.className = "result";
+
+        try {
+            const response = await fetch("http://localhost:5000/verify", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.status === "real") {
+                resultDiv.innerHTML = `
+                    ✅ Aadhaar Card is REAL <br>
+                    Confidence: ${data.confidence}% <br>
+                    Reason: ${data.reasoning}
+                `;
+                resultDiv.className = "result real";
+            } else {
+                resultDiv.innerHTML = `
+                    ❌ Aadhaar Card is FAKE <br>
+                    Confidence: ${data.confidence}% <br>
+                    Reason: ${data.reasoning}
+                `;
+                resultDiv.className = "result fake";
+            }
+
+        } catch (error) {
+            resultDiv.innerHTML = "⚠️ Error connecting to server";
+            resultDiv.className = "result";
+        }
+    }
+</script>
+
+</body>
+</html> -->
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Aadhaar Verification System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 400px;
+            margin: auto;
+            box-shadow: 0px 0px 15px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        input[type="file"] {
+            margin: 20px 0;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        img {
+            margin-top: 20px;
+            width: 100%;
+            border-radius: 10px;
+        }
+
+        .result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .real {
+            color: green;
+        }
+
+        .fake {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Upload Aadhaar Card</h2>
+
+    <input type="file" id="imageInput" accept="image/*">
+    <br>
+    <button onclick="verifyImage()">Verify</button>
+
+    <img id="preview" src="" style="display:none;">
+    <div id="result" class="result"></div>
+</div>
+
+<script>
+    const imageInput = document.getElementById("imageInput");
+    const preview = document.getElementById("preview");
+    const resultDiv = document.getElementById("result");
+
+    // Preview Image
+    imageInput.addEventListener("change", function () {
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function () {
+                preview.src = reader.result;
+                preview.style.display = "block";
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    async function verifyImage() {
+        const file = imageInput.files[0];
+        if (!file) {
+            alert("Please upload an image first.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        try {
+            const response = await fetch("http://localhost:5000/verify", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+if (data.status === "real") {
+    resultDiv.innerHTML = `
+        ✅ Aadhaar Card is REAL <br>
+        Confidence: ${data.confidence}% <br>
+        Reason: ${data.reasoning}
+    `;
+    resultDiv.className = "result real";
+} else {
+    resultDiv.innerHTML = `
+        ❌ Aadhaar Card is FAKE <br>
+        Confidence: ${data.confidence}% <br>
+        Reason: ${data.reasoning}
+    `;
+    resultDiv.className = "result fake";
+}
+
+        } catch (error) {
+            resultDiv.innerHTML = "⚠️ Error connecting to server";
+            resultDiv.className = "result";
+        }
+    }
+</script>
+
+</body>
+</html>
+ -->
